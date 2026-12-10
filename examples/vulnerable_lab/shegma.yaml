@@ -1,0 +1,80 @@
+# SHEGMA specification for the bundled vulnerable lab application.
+#
+# Run the lab app first (see examples/vulnerable_lab/README.md), then:
+#   shegma run examples/vulnerable_lab/shegma.yaml --yes-i-have-authorization
+#
+# The target is localhost: you own it, so testing it is authorized.
+
+target: "http://127.0.0.1:5000"
+
+options:
+  description: "Bundled intentionally-vulnerable lab target."
+
+identities:
+  alice:
+    role: user
+    auth:
+      token_var: alice_token   # bearer token captured at login
+      scheme: Bearer
+  bob:
+    role: user
+    auth:
+      token_var: bob_token
+      scheme: Bearer
+
+operations:
+  - name: login_alice
+    method: POST
+    path: /api/login
+    summary: "Authenticate as alice and capture her token."
+    json_body: { username: "alice", password: "alice-pw" }
+    captures:
+      - { name: alice_token, source: json, expression: token }
+    expected_status: [200]
+
+  - name: login_bob
+    method: POST
+    path: /api/login
+    summary: "Authenticate as bob and capture his token."
+    json_body: { username: "bob", password: "bob-pw" }
+    captures:
+      - { name: bob_token, source: json, expression: token }
+    expected_status: [200]
+
+  - name: read_bob_note
+    method: GET
+    path: /api/notes/2            # note 2 is owned by bob
+    summary: "Read note #2 (owned by bob)."
+    requires_identity: bob
+    expected_status: [200]
+
+  - name: list_admin_users
+    method: GET
+    path: /api/admin/users
+    summary: "List all users (intended to be admin-only)."
+    requires_identity: admin
+    expected_status: [200]
+
+scenarios:
+  # Baseline: bob logs in and reads his own note. This is legitimate; the
+  # explorer will substitute alice into the read step to test ownership.
+  - name: read_own_note
+    description: "Bob authenticates and reads his own note #2."
+    steps:
+      - { operation: login_bob, label: "login as bob" }
+      - { operation: login_alice, label: "login as alice" }
+      - { operation: read_bob_note, identity: bob, label: "bob reads note 2" }
+
+  # Baseline: alice logs in and (is intended to be refused) the admin listing.
+  - name: admin_listing
+    description: "Alice authenticates; admin listing should be refused for her."
+    steps:
+      - { operation: login_alice, label: "login as alice" }
+      - { operation: list_admin_users, identity: alice, label: "alice hits admin users" }
+
+invariants:
+  - type: protected-requires-auth
+  - type: ownership-enforced
+    owner_marker: "BOB_SECRET"      # confirms note body leaked across identities
+  - type: privilege-boundary
+    privileged_path_fragment: "/api/admin/"
