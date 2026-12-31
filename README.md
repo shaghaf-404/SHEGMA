@@ -48,6 +48,10 @@ see [Responsible use](#responsible-use) and [current maturity](#features).
 > existing tools. It makes no claim of superiority over established scanners; it
 > investigates a specific, complementary research direction.
 
+**Product direction.** The product north star, engineering constraints, AI
+policy, distribution strategy, and implementation roadmap live in the
+[Product and Engineering Plan](docs/PRODUCT_PLAN.md).
+
 ---
 
 ## Core methodology
