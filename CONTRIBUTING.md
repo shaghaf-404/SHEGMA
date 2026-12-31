@@ -15,6 +15,15 @@ correctness, and clarity are very welcome.
 - **Responsible by default.** Changes must not weaken the authorization gate or
   the redaction of credentials from evidence.
 
+## Product direction
+
+The [Product and Engineering Plan](docs/PRODUCT_PLAN.md) is the canonical guide
+for SHEGMA's counterfactual, invariant-first direction, priorities, AI policy,
+safety constraints, and release roadmap. Check it before proposing a major
+feature. Core planning and detection must remain deterministic; optional AI
+features must follow the plan's AI policy and must not make findings or execute
+network activity autonomously.
+
 ## Development setup
 
 ```bash
