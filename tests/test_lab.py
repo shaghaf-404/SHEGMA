@@ -6,6 +6,7 @@ import re
 
 import pytest
 import requests
+
 import shegma.cli as cli
 from shegma.lab import build_lab_spec, create_app, run_lab
 
@@ -49,7 +50,7 @@ def test_lab_instances_do_not_share_authentication_state() -> None:
 def test_run_lab_detects_both_flaws_and_stops_server() -> None:
     result, target = run_lab()
 
-    assert EXPECTED_FINDINGS <= {finding.invariant for finding in result.findings}
+    assert {finding.invariant for finding in result.findings} >= EXPECTED_FINDINGS
     assert result.scenarios_run >= 2
     assert result.requests_sent <= 100
     _assert_server_stopped(target)
