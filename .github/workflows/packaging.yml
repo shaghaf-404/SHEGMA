@@ -127,7 +127,10 @@ jobs:
           printf '%s\n' "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
           fingerprint="$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
           echo "APT_GPG_FINGERPRINT=$fingerprint" >> "$GITHUB_ENV"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
       - name: Build the signed APT repository
+        env:
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
         run: |
           bash packaging/build-apt-repo.sh \
             "dist/shegma_${EXPECTED_VERSION}_all.deb" \
