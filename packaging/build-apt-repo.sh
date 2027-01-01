@@ -21,6 +21,7 @@ command -v apt-ftparchive >/dev/null
 command -v gpg >/dev/null
 gpg --list-secret-keys "$fingerprint" >/dev/null
 
+installer="$(realpath "$(dirname "${BASH_SOURCE[0]}")/install.sh")"
 deb="$(realpath "$deb")"
 mkdir -p "$output"
 output="$(realpath "$output")"
@@ -58,6 +59,8 @@ touch "$output/.nojekyll"
 gpg --armor --export "$fingerprint" > "$output/apt/key.asc"
 gpg --export "$fingerprint" > "$output/apt/shegma-archive-keyring.gpg"
 printf '%s\n' "$fingerprint" > "$output/apt/keyring-fingerprint.txt"
+
+install -m 0644 "$installer" "$output/install.sh"
 
 cat > "$output/index.html" <<'HTML'
 <!doctype html>
