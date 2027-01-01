@@ -1,9 +1,10 @@
 """Command-line interface for SHEGMA.
 
 The CLI deliberately keeps network activity behind explicit commands. Bare
-``shegma``, ``validate``, and ``plan`` are safe to run anywhere. ``run`` builds
-the same deterministic plan shown by ``plan`` and requires an authorization
-attestation before constructing an HTTP executor.
+``shegma``, ``validate``, and ``plan`` are safe to run anywhere. ``lab`` only
+targets a disposable application bound to loopback. ``run`` builds the same
+deterministic plan shown by ``plan`` and requires an authorization attestation
+before constructing an HTTP executor.
 
 Exit codes are stable: 0 means success/clean, 1 means findings were present when
 ``--fail-on-findings`` was requested, and 2 means usage, specification, planning,
@@ -75,6 +76,16 @@ def _positive_float(value: str) -> float:
         raise argparse.ArgumentTypeError("must be a number") from exc
     if parsed <= 0:
         raise argparse.ArgumentTypeError("must be greater than zero")
+    return parsed
+
+
+def _tcp_port(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be an integer") from exc
+    if not 0 <= parsed <= 65535:
+        raise argparse.ArgumentTypeError("must be between 0 and 65535")
     return parsed
 
 
@@ -176,6 +187,22 @@ def build_parser() -> argparse.ArgumentParser:
         "--yes-i-have-authorization",
         action="store_true",
         help="Confirm you are authorized to test the target. Required to run.",
+    )
+
+    p_lab = sub.add_parser(
+        "lab", help="Run a self-contained demonstration on loopback only."
+    )
+    p_lab.add_argument(
+        "--port",
+        type=_tcp_port,
+        default=0,
+        help="Loopback port; 0 selects an ephemeral port (default: 0).",
+    )
+    p_lab.add_argument(
+        "--timeout",
+        type=_positive_float,
+        default=5.0,
+        help="Startup and per-request timeout in seconds (default: 5).",
     )
 
     sub.add_parser("invariants", help="List built-in security invariants.")
@@ -303,6 +330,48 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _cmd_lab(args: argparse.Namespace) -> int:
+    try:
+        from shegma.lab import LabError, run_lab
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"flask", "werkzeug"}:
+            raise
+        print(
+            "The guided lab requires Flask. Install the optional dependency "
+            "with \"pip install shegma[lab]\", or install Flask with your "
+            "system package manager.",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
+
+    print("SHEGMA guided lab")
+    print("  Target: a disposable application bound to 127.0.0.1")
+    print("  Safety: no external target or bind host is accepted")
+    print("  Checks: broken object ownership and an admin privilege boundary")
+    print("  The temporary server will be stopped before results are printed.")
+    try:
+        result, target = run_lab(port=args.port, timeout=args.timeout)
+    except LabError as exc:
+        print(f"Guided lab error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+
+    print(f"\nTemporary target: {target}")
+    print(reporting.to_markdown(result, target))
+    print("Lab server stopped; the temporary target is no longer running.")
+    expected = {"ownership-enforced", "privilege-boundary"}
+    observed = {finding.invariant for finding in result.findings}
+    missing = sorted(expected - observed)
+    if missing:
+        print(
+            "Guided lab regression: expected findings were not produced: "
+            + ", ".join(missing),
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
+    print("Verified both intentional access-control flaws.")
+    return EXIT_OK
+
+
 def _cmd_invariants() -> int:
     print("Built-in security invariants:\n")
     for name, cls in sorted(BUILTIN_INVARIANTS.items()):
@@ -347,6 +416,7 @@ def _print_welcome(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
     parser.print_help()
     print(
         "\nSafe start:\n"
+        "  shegma lab           Try a safe, loopback-only demonstration\n"
         "  shegma validate SPEC  Validate without sending traffic\n"
         "  shegma plan SPEC      Preview variants and request budgets\n"
         "  shegma run SPEC --yes-i-have-authorization\n"
@@ -368,6 +438,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_plan(args)
     if args.command == "run":
         return _cmd_run(args)
+    if args.command == "lab":
+        return _cmd_lab(args)
     if args.command == "invariants":
         return _cmd_invariants()
     if args.command == "version":
