@@ -164,6 +164,41 @@ See the [roadmap](#roadmap) for sequencing.
 SHEGMA targets Python 3.10+ and has a deliberately small runtime dependency set
 (`requests`, `PyYAML`).
 
+### APT on Debian and Ubuntu
+
+Debian packaging and signed APT publishing automation are included. The public
+alpha channel becomes available when its first signed release is published.
+Configure that repository once:
+
+```bash
+sudo apt update
+sudo apt install -y --no-install-recommends ca-certificates curl gnupg
+sudo install -d -m 0755 /usr/share/keyrings
+
+curl -fsSL https://shaghaf-404.github.io/SHEGMA/apt/key.asc \
+  | sudo gpg --dearmor --yes \
+      -o /usr/share/keyrings/shegma-archive-keyring.gpg
+
+echo "deb [signed-by=/usr/share/keyrings/shegma-archive-keyring.gpg] https://shaghaf-404.github.io/SHEGMA/apt alpha main" \
+  | sudo tee /etc/apt/sources.list.d/shegma.list
+```
+
+Then install or upgrade SHEGMA:
+
+```bash
+sudo apt update
+sudo apt install shegma
+shegma
+```
+
+APT must know a repository containing SHEGMA; downloading a `.deb` alone does
+not enable `apt install shegma`. The signed source configuration is therefore
+required until SHEGMA enters an official distribution archive. See the
+[packaging and release guide](packaging/README.md) for fingerprint verification,
+clean-install support, local builds, and maintainer setup.
+
+### Source and pip
+
 ```bash
 # Clone
 git clone https://github.com/shaghaf-404/SHEGMA.git
