@@ -11,6 +11,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Live discovery via crawling / traffic import (M7).
 - Expanded invariant library: workflow, temporal and rate invariants (M8).
 
+## [0.2.1] — 2027-01-01
+
+### Added
+- One-line installer (`install.sh`) that configures the signed APT repository
+  and installs SHEGMA.
+
 ## [0.2.0] — 2027-01-01
 
 ### Added
@@ -53,6 +59,7 @@ Initial public foundation.
 - Bundled intentionally-vulnerable lab target with an end-to-end test.
 - Project documentation, MIT license, CI workflow (ruff + mypy + pytest).
 
-[Unreleased]: https://github.com/shaghaf-404/SHEGMA/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/shaghaf-404/SHEGMA/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/shaghaf-404/SHEGMA/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/shaghaf-404/SHEGMA/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/shaghaf-404/SHEGMA/releases/tag/v0.1.0
