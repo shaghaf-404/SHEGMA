@@ -421,7 +421,7 @@ These checkboxes track the first coherent release slice, not the whole roadmap.
 - [ ] Document and test confidence-promotion rules for each built-in invariant.
 - [ ] Add a one-command, localhost-only guided lab experience.
 - [ ] Add offline replay and keep live reproduction behind the authorization gate.
-- [ ] Add Debian packaging and clean-install smoke tests.
+- [x] Add Debian packaging and clean-install smoke tests.
 - [ ] Publish a signed alpha APT repository through release automation.
 - [ ] Publish benchmark results and a clear list of known limitations.
 
