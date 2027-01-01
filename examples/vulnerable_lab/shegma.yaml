@@ -5,6 +5,8 @@
 #
 # The target is localhost: you own it, so testing it is authorized.
 
+spec_version: 1
+
 target: "http://127.0.0.1:5000"
 
 options:

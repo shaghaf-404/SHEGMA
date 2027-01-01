@@ -23,6 +23,8 @@ from shegma.models.scenario import Identity, Scenario, Step
 
 logger = logging.getLogger("shegma.config")
 
+SPEC_VERSION = 1
+
 
 class SpecError(ValueError):
     """Raised when a specification is structurally invalid."""
@@ -33,6 +35,7 @@ class Specification:
     """A fully parsed and validated SHEGMA specification."""
 
     target: str
+    spec_version: int
     identities: dict[str, Identity]
     operations: dict[str, Operation]
     scenarios: list[Scenario]
@@ -46,7 +49,11 @@ def load_spec(path: str | Path) -> Specification:
     if not path.is_file():
         raise SpecError(f"Specification not found: {path}")
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SpecError(f"Cannot read specification {path}: {exc}") from exc
+    try:
+        raw = yaml.safe_load(text) or {}
     except yaml.YAMLError as exc:  # pragma: no cover - passthrough
         raise SpecError(f"Invalid YAML in {path}: {exc}") from exc
     return parse_spec(raw)
@@ -56,6 +63,15 @@ def parse_spec(raw: dict[str, Any]) -> Specification:
     """Validate and build a :class:`Specification` from a mapping."""
     if not isinstance(raw, dict):
         raise SpecError("Specification root must be a mapping.")
+
+    spec_version = raw.get("spec_version", SPEC_VERSION)
+    if isinstance(spec_version, bool) or not isinstance(spec_version, int):
+        raise SpecError("'spec_version' must be an integer.")
+    if spec_version != SPEC_VERSION:
+        raise SpecError(
+            f"Unsupported spec_version {spec_version!r}; "
+            f"this version supports only {SPEC_VERSION}."
+        )
 
     target = raw.get("target")
     if not target or not isinstance(target, str):
@@ -68,6 +84,7 @@ def parse_spec(raw: dict[str, Any]) -> Specification:
 
     return Specification(
         target=target,
+        spec_version=spec_version,
         identities=identities,
         operations=operations,
         scenarios=scenarios,

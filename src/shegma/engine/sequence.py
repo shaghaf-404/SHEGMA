@@ -54,7 +54,7 @@ class SequenceExplorer:
         derived: list[Scenario] = []
         for baseline in baselines:
             derived.extend(self.derive(baseline))
-        logger.info("derived %d scenarios from baselines", len(derived))
+        logger.debug("derived %d scenarios from baselines", len(derived))
         return derived
 
     # -- mutation families ----------------------------------------------------

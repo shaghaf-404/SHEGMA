@@ -14,6 +14,7 @@ flowchart LR
     subgraph Core
       CFG[config loader]
       EXP[sequence explorer]
+      PLN[execution planner]
       EXE[http executor]
       DET[detector]
       INV[invariants]
@@ -24,7 +25,9 @@ flowchart LR
 
     SPEC --> CFG
     OAPI -. experimental .-> CFG
-    CFG --> EXP --> EXE --> DET
+    CFG --> PLN
+    EXP --> PLN
+    PLN --> EXE --> DET
     INV --> DET
     DET --> REP
 
@@ -45,7 +48,9 @@ reason about and to serialise for reproducible runs.
 Parses and validates a YAML specification into model objects and constructs the
 configured invariant instances. Validation is strict and fails fast: unknown
 operations, identities or invariant types are rejected before any traffic is
-sent. This is what `shegma validate` exercises.
+sent. Version 1 is the current schema; unversioned legacy documents load as
+version 1 and unsupported versions are rejected. This is what `shegma validate`
+exercises.
 
 ### Engine (`shegma.engine`)
 
@@ -56,8 +61,12 @@ sent. This is what `shegma validate` exercises.
 - **sequence.py** — the counterfactual `SequenceExplorer`. Given a baseline
   scenario, it derives variants by changing one relevant condition at a time.
   The mutation set is deliberately small and deterministic.
+- **planner.py** — expands baselines through the explorer, calculates request and
+  state-change totals, enforces variant/request budgets, and returns a stable
+  plan identifier without performing I/O or exposing request material in JSON.
 - **detector.py** — `Detector` applies invariants to one run's evidence; `Runner`
-  orchestrates baselines + derivations, executing each with a fresh `Context`.
+  executes either its legacy expanded scenarios or an exact computed plan, with
+  a fresh `Context` for each scenario.
 
 ### Invariants (`shegma.invariants`)
 
@@ -72,9 +81,11 @@ humans). Reports include redacted evidence so a reader can reproduce a finding.
 
 ### CLI (`shegma.cli`)
 
-A standard-library `argparse` interface. The `run` command is gated behind an
-explicit `--yes-i-have-authorization` flag and returns conventional exit codes so
-SHEGMA composes with CI.
+A standard-library `argparse` interface. Bare invocation prints branded help;
+`plan` performs offline planning; and `run` is gated behind an explicit
+`--yes-i-have-authorization` flag. Stable exit codes keep SHEGMA composable with
+CI. Banner colour follows `NO_COLOR` in automatic mode, with explicit ASCII and
+colour controls available.
 
 ## Key design decisions
 

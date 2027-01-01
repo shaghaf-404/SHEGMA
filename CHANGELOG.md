@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Branded bare `shegma` help with Unicode/ASCII banners, banner controls, and
+  `NO_COLOR` support.
+- Specification schema version 1 with legacy unversioned-spec compatibility.
+- Deterministic offline execution plans, stable plan IDs, secret-free JSON
+  summaries, and variant/request budgets.
+- `shegma plan` and plan-aware live execution that avoids duplicate derivation.
+- Phase 1 parser, planner, CLI, and integration regression tests.
+
 ### Planned
 - Security question generation engine (M6).
 - Live discovery via crawling / traffic import (M7).

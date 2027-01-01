@@ -92,12 +92,15 @@ class Runner:
         self._explorer = SequenceExplorer(identities.keys())
 
     def run(self, baselines: Sequence[Scenario]) -> RunResult:
-        """Execute baselines plus derivations and return aggregated findings."""
-        result = RunResult()
+        """Expand and execute baselines using the legacy convenience API."""
         scenarios: list[Scenario] = list(baselines)
         if self._explore:
             scenarios.extend(self._explorer.derive_all(baselines))
+        return self.run_scenarios(scenarios)
 
+    def run_scenarios(self, scenarios: Sequence[Scenario]) -> RunResult:
+        """Execute an already computed scenario sequence without re-expanding it."""
+        result = RunResult()
         for scenario in scenarios:
             evidence = self._execute_scenario(scenario)
             findings = self._detector.check(scenario.name, evidence)

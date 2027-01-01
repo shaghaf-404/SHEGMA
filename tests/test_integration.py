@@ -24,6 +24,7 @@ from werkzeug.serving import make_server  # noqa: E402
 from shegma.config import parse_spec  # noqa: E402
 from shegma.engine.detector import Detector, Runner  # noqa: E402
 from shegma.engine.executor import HttpExecutor  # noqa: E402
+from shegma.engine.planner import build_plan  # noqa: E402
 
 _APP_PATH = Path(__file__).resolve().parents[1] / "examples" / "vulnerable_lab" / "app.py"
 
@@ -64,6 +65,7 @@ def live_target():
 
 def _spec_for(base: str) -> dict:
     return {
+        "spec_version": 1,
         "target": base,
         "identities": {
             "alice": {"role": "user", "auth": {"token_var": "alice_token"}},
@@ -114,11 +116,12 @@ def _spec_for(base: str) -> dict:
 def test_full_run_detects_intentional_bugs(live_target: str) -> None:
     spec = parse_spec(_spec_for(live_target))
     detector = Detector(spec.invariants)
+    plan = build_plan(spec)
     with HttpExecutor(spec.target, timeout=5) as executor:
         runner = Runner(
-            executor, spec.operations, spec.identities, detector, explore=True
+            executor, spec.operations, spec.identities, detector, explore=False
         )
-        result = runner.run(spec.scenarios)
+        result = runner.run_scenarios(plan.scenarios)
 
     invariants_hit = {f.invariant for f in result.findings}
     assert "ownership-enforced" in invariants_hit
@@ -127,4 +130,5 @@ def test_full_run_detects_intentional_bugs(live_target: str) -> None:
     # The IDOR finding should be confirmed because bob's secret leaked to alice.
     idor = [f for f in result.findings if f.invariant == "ownership-enforced"]
     assert any(f.confidence.value == "confirmed" for f in idor)
-    assert result.requests_sent > 0
+    assert result.scenarios_run == plan.scenario_count
+    assert result.requests_sent == plan.request_count

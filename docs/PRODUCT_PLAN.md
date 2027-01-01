@@ -412,10 +412,11 @@ SHEGMA should not be called stable until all of the following are demonstrated:
 
 These checkboxes track the first coherent release slice, not the whole roadmap.
 
-- [ ] Define the versioned plan and evidence-bundle schemas.
-- [ ] Make bare `shegma` render the branded help without network activity.
-- [ ] Add banner, colour, ASCII, and non-interactive output tests.
-- [ ] Implement `plan` and enforce request/variant budgets in `run`.
+- [x] Define the versioned execution-plan schema.
+- [ ] Define the versioned evidence-bundle schema.
+- [x] Make bare `shegma` render the branded help without network activity.
+- [x] Add banner, colour, ASCII, and non-interactive output tests.
+- [x] Implement `plan` and enforce request/variant budgets in `run`.
 - [ ] Link every derived scenario and finding to its baseline and mutation.
 - [ ] Document and test confidence-promotion rules for each built-in invariant.
 - [ ] Add a one-command, localhost-only guided lab experience.
