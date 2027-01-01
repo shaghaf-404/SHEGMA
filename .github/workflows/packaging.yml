@@ -44,7 +44,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install build
       - name: Check packaging scripts
-        run: bash -n packaging/build-deb.sh packaging/build-apt-repo.sh packaging/smoke-test.sh
+        run: bash -n packaging/build-deb.sh packaging/build-apt-repo.sh packaging/smoke-test.sh packaging/install.sh
       - name: Build wheel and source distribution
         run: python -m build
       - name: Build the Debian package
@@ -88,12 +88,7 @@ jobs:
           gpg --verify public/apt/dists/alpha/Release.gpg public/apt/dists/alpha/Release
           gpg --verify public/apt/dists/alpha/InRelease
 
-          keyring=/usr/share/keyrings/shegma-test-archive.gpg
-          sudo install -m 0644 public/apt/shegma-archive-keyring.gpg "$keyring"
-          echo "deb [signed-by=$keyring] file://$PWD/public/apt alpha main" |
-            sudo tee /etc/apt/sources.list.d/shegma-test.list >/dev/null
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shegma
+          sudo env SHEGMA_APT_URL="file://$PWD/public/apt" bash public/install.sh
           env PATH=/usr/sbin:/usr/bin:/sbin:/bin \
             bash packaging/smoke-test.sh "$EXPECTED_VERSION"
       - uses: actions/upload-artifact@v4
@@ -201,16 +196,10 @@ jobs:
                 set -euo pipefail
                 export DEBIAN_FRONTEND=noninteractive
                 apt-get update
-                apt-get install -y --no-install-recommends ca-certificates curl gnupg
-                install -d -m 0755 /usr/share/keyrings
-                curl --retry 12 --retry-all-errors --retry-delay 10 -fsSL \
-                  "$BASE_URL/apt/key.asc" | \
-                  gpg --dearmor --yes -o /usr/share/keyrings/shegma-archive-keyring.gpg
-                echo "deb [signed-by=/usr/share/keyrings/shegma-archive-keyring.gpg] $BASE_URL/apt alpha main" \
-                  > /etc/apt/sources.list.d/shegma.list
+                apt-get install -y --no-install-recommends ca-certificates curl
                 installed=0
                 for attempt in {1..12}; do
-                  if apt-get update && apt-get install -y --no-install-recommends shegma; then
+                  if curl -fsSL "$BASE_URL/install.sh" | bash; then
                     installed=1
                     break
                   fi
