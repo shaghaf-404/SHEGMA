@@ -13,7 +13,20 @@ deployed or exposed to a network.
 
 `GET /api/notes` (list own notes) is implemented correctly, as a contrast.
 
-## Running it
+## One-command demonstration
+
+From a source checkout, install the optional dependency and run the demo:
+
+```bash
+pip install -e ".[lab]"
+shegma lab
+```
+
+The command uses an ephemeral loopback port, checks for both intentional flaws,
+and stops the temporary server before printing results. It accepts no external
+target or bind host.
+
+## Running it manually
 
 ```bash
 # From the repository root, with the dev dependencies installed:

@@ -47,12 +47,14 @@ class HttpExecutor:
         *,
         timeout: float = 10.0,
         verify_tls: bool = True,
+        trust_env: bool = True,
         default_headers: dict[str, str] | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/") + "/"
         self.timeout = timeout
         self._session = requests.Session()
         self._session.verify = verify_tls
+        self._session.trust_env = trust_env
         if default_headers:
             self._session.headers.update(default_headers)
 

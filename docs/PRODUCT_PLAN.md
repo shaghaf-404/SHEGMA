@@ -419,10 +419,10 @@ These checkboxes track the first coherent release slice, not the whole roadmap.
 - [x] Implement `plan` and enforce request/variant budgets in `run`.
 - [ ] Link every derived scenario and finding to its baseline and mutation.
 - [ ] Document and test confidence-promotion rules for each built-in invariant.
-- [ ] Add a one-command, localhost-only guided lab experience.
+- [x] Add a one-command, localhost-only guided lab experience.
 - [ ] Add offline replay and keep live reproduction behind the authorization gate.
 - [x] Add Debian packaging and clean-install smoke tests.
-- [ ] Publish a signed alpha APT repository through release automation.
+- [x] Publish a signed alpha APT repository through release automation.
 - [ ] Publish benchmark results and a clear list of known limitations.
 
 ## 11. Responsible use

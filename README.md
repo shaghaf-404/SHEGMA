@@ -141,6 +141,8 @@ implemented and covered by tests in this repository.
 - JSON and Markdown reporting with redacted evidence.
 - CLI with an explicit authorization gate.
 - A bundled, intentionally vulnerable lab target and an end-to-end test.
+- One-command `shegma lab` demonstration: an ephemeral loopback server, bounded
+  execution, both intentional findings, and automatic server cleanup.
 
 ### Experimental
 
@@ -161,8 +163,8 @@ See the [roadmap](#roadmap) for sequencing.
 
 ## Installation
 
-SHEGMA targets Python 3.10+ and has a deliberately small runtime dependency set
-(`requests`, `PyYAML`).
+SHEGMA targets Python 3.10+ and has a deliberately small core dependency set
+(`requests`, `PyYAML`). The optional guided lab adds Flask.
 
 ### APT on Debian and Ubuntu
 
@@ -202,6 +204,10 @@ required until SHEGMA enters an official distribution archive. See the
 [packaging and release guide](packaging/README.md) for fingerprint verification,
 clean-install support, local builds, and maintainer setup.
 
+> **Guided-lab availability:** the source tree and newly built Debian packages
+> include `shegma lab`. The currently published APT 0.2.1 release predates this
+> command; use the source installation below until the next signed APT release.
+
 ### Source and pip
 
 ```bash
@@ -213,7 +219,10 @@ cd SHEGMA
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 
-# Install the package
+# Install the package with the guided-lab dependency
+pip install -e ".[lab]"
+
+# Alternatively, install only the minimal core (without 'shegma lab')
 pip install -e .
 
 # For development (tests, linting, the lab app)
@@ -239,6 +248,9 @@ version 1; unsupported versions are rejected before planning or execution.
 ```bash
 # Show branded command help without sending traffic
 shegma
+
+# Run the self-contained demonstration against loopback only
+shegma lab
 
 # Validate a specification without sending any traffic
 shegma validate examples/vulnerable_lab/shegma.yaml
@@ -280,10 +292,30 @@ The repository ships a small Flask app under `examples/vulnerable_lab/` with two
 **intentional** access-control bugs, so you can see SHEGMA work end to end on a
 target you own.
 
-The scenario: two users, `alice` and `bob`, each with private notes. The baseline
-flow is legitimate — *bob authenticates and reads bob's own note*. SHEGMA derives
-a counterfactual — *what if **alice** performed the read step?* — and evaluates
-the `ownership-enforced` invariant against the result.
+### Five-minute guided start
+
+```bash
+shegma lab
+```
+
+The command creates a fresh application, binds only to `127.0.0.1` on an
+ephemeral port, executes a plan capped at 25 variants and 100 requests, and
+checks for both `ownership-enforced` and `privilege-boundary` findings. It stops
+the server before printing the report and returns an error if either expected
+demonstration finding is absent.
+
+No external-target authorization attestation is needed because this command
+cannot accept a target or bind host: it only tests the disposable application it
+created. The separate `run` command always requires the attestation. Do not
+deploy or expose the vulnerable application.
+
+### Manual lab workflow
+
+Two users, `alice` and `bob`, each have private notes. The baseline flow is
+legitimate — *bob authenticates and reads bob's own note*. SHEGMA derives a
+counterfactual — *what if **alice** performed the read step?* — and evaluates
+the `ownership-enforced` invariant against the result. To inspect the YAML and
+run the same target manually:
 
 ```bash
 # Terminal 1: start the lab target (localhost only)
@@ -334,17 +366,19 @@ SHEGMA/
 │   │   └── report.py          # JSON + Markdown
 │   ├── config.py          # YAML spec loading & validation
 │   ├── logging.py         # Shared logging setup
-│   └── cli.py             # argparse CLI with authorization gate
-├── examples/vulnerable_lab/   # Intentionally vulnerable target + spec
+│   ├── cli.py             # argparse CLI with authorization gate
+│   └── lab.py             # Loopback-only guided target and lifecycle
+├── examples/vulnerable_lab/   # Compatibility entry point + spec
 ├── docs/                      # Architecture & methodology notes
 └── tests/                     # Unit + end-to-end tests
 ```
 
 **Design decisions.**
 
-- **One I/O boundary.** Only the executor performs requests; every other
-  component operates on the evidence it produces, which keeps detection
-  deterministic and replayable.
+- **One assessment I/O boundary.** The executor performs assessment requests;
+  models, planners, invariants, detectors, and reporters operate on its evidence.
+  The guided lab's lifecycle adds only a loopback readiness probe and always
+  shuts down its temporary server.
 - **Credentials never land in evidence.** Authorization, cookie and API-key
   headers are redacted before an evidence record is constructed, so saved runs
   and reports are safe to share.

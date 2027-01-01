@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- `shegma lab`, a one-command demonstration that binds only to loopback, uses
+  bounded planner-to-runner execution, detects both intentional access-control
+  flaws, and stops its temporary server before reporting.
+- Optional `lab` pip dependencies and Flask in newly built Debian packages.
+- Guided-lab unit, CLI, cleanup, and installed-package smoke tests.
+
+### Changed
+- The vulnerable example now uses an isolated application factory from
+  `shegma.lab` while retaining its manual compatibility entry point.
+
 ### Planned
 - Security question generation engine (M6).
 - Live discovery via crawling / traffic import (M7).
