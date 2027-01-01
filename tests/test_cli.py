@@ -63,6 +63,8 @@ def test_bare_invocation_prints_branded_help_and_succeeds(capsys) -> None:
 
     assert "SHEGMA" in captured.out
     assert cli._TAGLINE in captured.out
+    assert cli._BANNER_ASCII in captured.out
+    assert cli._BANNER_UNICODE not in captured.out
     assert "usage: shegma" in captured.out
     assert "plan" in captured.out
     assert captured.err == ""
