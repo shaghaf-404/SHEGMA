@@ -127,7 +127,10 @@ implemented and covered by tests in this repository.
 ### Implemented
 
 - Operation / scenario / identity / invariant data models with validation.
-- YAML specification loading (`shegma validate`, `shegma run`).
+- YAML specification loading with `spec_version: 1` validation and legacy
+  unversioned-spec compatibility (`shegma validate`, `shegma run`).
+- Deterministic offline execution plans with stable plan IDs, variant/request
+  budgets, and secret-free JSON summaries (`shegma plan`).
 - HTTP executor with context capture, placeholder resolution, and **credential
   redaction** in stored evidence.
 - Counterfactual **sequence explorer**: identity substitution, authentication
@@ -189,17 +192,29 @@ shegma invariants
 ## Usage
 
 SHEGMA is driven by a YAML **specification** that declares the target,
-identities, operations, scenarios, and invariants.
+identities, operations, scenarios, and invariants. New specifications should
+declare `spec_version: 1`. Legacy documents without the field are treated as
+version 1; unsupported versions are rejected before planning or execution.
 
 ```bash
+# Show branded command help without sending traffic
+shegma
+
 # Validate a specification without sending any traffic
 shegma validate examples/vulnerable_lab/shegma.yaml
+
+# Preview variants and request totals without constructing an HTTP executor
+shegma plan examples/vulnerable_lab/shegma.yaml
+
+# Emit the same plan as secret-free JSON
+shegma plan examples/vulnerable_lab/shegma.yaml --format json
 
 # List the built-in invariants
 shegma invariants
 
-# Run against a target (authorization is required and explicit)
-shegma run examples/vulnerable_lab/shegma.yaml --yes-i-have-authorization
+# Run against a target with explicit authorization and bounded execution
+shegma run examples/vulnerable_lab/shegma.yaml --yes-i-have-authorization \
+    --max-variants 100 --max-requests 500
 
 # Machine-readable output for pipelines; non-zero exit if findings are present
 shegma run spec.yaml --yes-i-have-authorization --format json \
@@ -270,6 +285,7 @@ SHEGMA/
 │   ├── discovery/         # Draft-operation discovery (OpenAPI; experimental)
 │   ├── engine/
 │   │   ├── executor.py        # The only I/O component; redacts credentials
+│   │   ├── planner.py         # Deterministic plans and execution budgets
 │   │   ├── sequence.py        # Counterfactual sequence explorer
 │   │   └── detector.py        # Detector + Runner (orchestration)
 │   ├── invariants/
