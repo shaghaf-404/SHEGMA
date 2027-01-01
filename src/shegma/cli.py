@@ -332,7 +332,10 @@ def _color_enabled(mode: str, stream: TextIO) -> bool:
 
 def _print_welcome(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     if not args.no_banner:
-        ascii_only = args.ascii or not _unicode_supported(sys.stdout)
+        non_interactive = not bool(getattr(sys.stdout, "isatty", lambda: False)())
+        ascii_only = (
+            args.ascii or non_interactive or not _unicode_supported(sys.stdout)
+        )
         banner = _BANNER_ASCII if ascii_only else _BANNER_UNICODE
         if _color_enabled(args.color, sys.stdout):
             print(f"\033[35m{banner}\033[0m")
