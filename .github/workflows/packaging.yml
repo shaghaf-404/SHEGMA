@@ -70,6 +70,32 @@ jobs:
               '
             echo "::endgroup::"
           done
+      - name: Verify signed APT repository installation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils gnupg
+          export GNUPGHOME="$RUNNER_TEMP/repository-smoke-gnupg"
+          mkdir -p -m 700 "$GNUPGHOME"
+
+          # This throwaway key is only for CI verification and is never published.
+          gpg --batch --pinentry-mode loopback --passphrase '' \
+            --quick-generate-key 'SHEGMA APT Test <shegma@example.invalid>' \
+            rsa2048 sign 1d
+          fingerprint="$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
+          export APT_GPG_PASSPHRASE=""
+          bash packaging/build-apt-repo.sh \
+            "dist/shegma_${EXPECTED_VERSION}_all.deb" public "$fingerprint"
+          gpg --verify public/apt/dists/alpha/Release.gpg public/apt/dists/alpha/Release
+          gpg --verify public/apt/dists/alpha/InRelease
+
+          keyring=/usr/share/keyrings/shegma-test-archive.gpg
+          sudo install -m 0644 public/apt/shegma-archive-keyring.gpg "$keyring"
+          echo "deb [signed-by=$keyring] file://$PWD/public/apt alpha main" |
+            sudo tee /etc/apt/sources.list.d/shegma-test.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shegma
+          env PATH=/usr/sbin:/usr/bin:/sbin:/bin \
+            bash packaging/smoke-test.sh "$EXPECTED_VERSION"
       - uses: actions/upload-artifact@v4
         with:
           name: shegma-packages
