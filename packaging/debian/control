@@ -1,0 +1,15 @@
+Package: shegma
+Version: 0.1.0
+Section: utils
+Priority: optional
+Architecture: all
+Maintainer: SHEGMA contributors <shaghaf-404@users.noreply.github.com>
+Depends: python3 (>=3.10), python3-requests (>=2.25), python3-yaml (>=5.4.1)
+Homepage: https://github.com/shaghaf-404/SHEGMA
+Description: counterfactual authorization-testing engine
+ SHEGMA executes ordered security scenarios, derives counterfactual variants,
+ and checks explicit security invariants to identify access-control and
+ business-logic violations with reproducible evidence.
+ .
+ Live testing requires an explicit authorization attestation. Offline
+ validation and execution planning are also included.
