@@ -78,11 +78,11 @@ jobs:
           mkdir -p -m 700 "$GNUPGHOME"
 
           # This throwaway key is only for CI verification and is never published.
-          gpg --batch --pinentry-mode loopback --passphrase '' \
+          gpg --batch --pinentry-mode loopback --passphrase 'ci-only-test-passphrase' \
             --quick-generate-key 'SHEGMA APT Test <shegma@example.invalid>' \
             rsa2048 sign 1d
           fingerprint="$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
-          export APT_GPG_PASSPHRASE=""
+          export APT_GPG_PASSPHRASE="ci-only-test-passphrase"
           bash packaging/build-apt-repo.sh \
             "dist/shegma_${EXPECTED_VERSION}_all.deb" public "$fingerprint"
           gpg --verify public/apt/dists/alpha/Release.gpg public/apt/dists/alpha/Release
