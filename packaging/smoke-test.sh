@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke-test an installed SHEGMA package without sending target traffic.
+# Smoke-test an installed SHEGMA package without contacting an external target.
 set -euo pipefail
 
 expected_version="${1:-}"
@@ -17,6 +17,11 @@ shegma > "$workdir/help.txt"
 grep -F "usage: shegma" "$workdir/help.txt"
 shegma invariants > "$workdir/invariants.txt"
 grep -F "ownership-enforced" "$workdir/invariants.txt"
+
+shegma lab > "$workdir/lab.txt"
+grep -F "ownership-enforced" "$workdir/lab.txt"
+grep -F "privilege-boundary" "$workdir/lab.txt"
+grep -F "Lab server stopped" "$workdir/lab.txt"
 
 cat > "$workdir/smoke.yaml" <<'YAML'
 spec_version: 1
