@@ -1,0 +1,194 @@
+name: Packaging
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-tests:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: mypy
+      - run: pytest
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the Python build frontend
+        run: |
+          python -m pip install --upgrade pip
+          pip install build
+      - name: Check packaging scripts
+        run: bash -n packaging/build-deb.sh packaging/build-apt-repo.sh packaging/smoke-test.sh
+      - name: Build wheel and source distribution
+        run: python -m build
+      - name: Build the Debian package
+        run: bash packaging/build-deb.sh
+      - name: Read the package version
+        run: |
+          version="$(python3 -c 'import pathlib,re; print(re.search(r"(?m)^version = \"([^\"]+)\"$", pathlib.Path("pyproject.toml").read_text()).group(1))')"
+          echo "EXPECTED_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Smoke-test the Debian package in clean distributions
+        run: |
+          for image in ubuntu:22.04 ubuntu:24.04 debian:12; do
+            echo "::group::Clean install on $image"
+            docker run --rm \
+              -v "$PWD:/src:ro" \
+              -v "$PWD/dist:/packages:ro" \
+              -e EXPECTED_VERSION="$EXPECTED_VERSION" \
+              "$image" bash -c '
+                set -euo pipefail
+                export DEBIAN_FRONTEND=noninteractive
+                apt-get update
+                apt-get install -y --no-install-recommends /packages/shegma_*_all.deb
+                bash /src/packaging/smoke-test.sh "$EXPECTED_VERSION"
+              '
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shegma-packages
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, release-tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: shegma-packages
+          path: dist
+      - name: Verify the release tag and package versions
+        run: |
+          python3 - "$GITHUB_REF_NAME" <<'PY'
+          import re
+          from pathlib import Path
+          import sys
+
+          project = Path("pyproject.toml").read_text(encoding="utf-8")
+          version = re.search(r'(?m)^version = "([^"]+)"$', project).group(1)
+          initializer = Path("src/shegma/__init__.py").read_text(encoding="utf-8")
+          assert f'__version__ = "{version}"' in initializer
+          assert sys.argv[1] == f"v{version}", (sys.argv[1], version)
+          print(version)
+          PY
+          echo "EXPECTED_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Install APT repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils gnupg
+      - name: Import the dedicated APT signing key
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: |
+          if [[ -z "$APT_GPG_PRIVATE_KEY" ]]; then
+            echo "APT_GPG_PRIVATE_KEY is required; see packaging/README.md." >&2
+            exit 1
+          fi
+          export GNUPGHOME="$RUNNER_TEMP/shegma-gnupg"
+          mkdir -p -m 700 "$GNUPGHOME"
+          printf '%s\n' "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
+          fingerprint="$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
+          echo "APT_GPG_FINGERPRINT=$fingerprint" >> "$GITHUB_ENV"
+      - name: Build the signed APT repository
+        run: |
+          bash packaging/build-apt-repo.sh \
+            "dist/shegma_${EXPECTED_VERSION}_all.deb" \
+            public \
+            "$APT_GPG_FINGERPRINT"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Publish the GitHub release and verification keys
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/*.deb
+            public/apt/key.asc
+            public/apt/keyring-fingerprint.txt
+
+  published-smoke:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install from the published APT repository
+        run: |
+          base_url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          expected_version="${GITHUB_REF_NAME#v}"
+          for image in ubuntu:22.04 ubuntu:24.04 debian:12; do
+            echo "::group::Published APT install on $image"
+            docker run --rm \
+              -v "$PWD:/src:ro" \
+              -e BASE_URL="$base_url" \
+              -e EXPECTED_VERSION="$expected_version" \
+              "$image" bash -c '
+                set -euo pipefail
+                export DEBIAN_FRONTEND=noninteractive
+                apt-get update
+                apt-get install -y --no-install-recommends ca-certificates curl gnupg
+                install -d -m 0755 /usr/share/keyrings
+                curl --retry 12 --retry-all-errors --retry-delay 10 -fsSL \
+                  "$BASE_URL/apt/key.asc" | \
+                  gpg --dearmor --yes -o /usr/share/keyrings/shegma-archive-keyring.gpg
+                echo "deb [signed-by=/usr/share/keyrings/shegma-archive-keyring.gpg] $BASE_URL/apt alpha main" \
+                  > /etc/apt/sources.list.d/shegma.list
+                installed=0
+                for attempt in {1..12}; do
+                  if apt-get update && apt-get install -y --no-install-recommends shegma; then
+                    installed=1
+                    break
+                  fi
+                  sleep 10
+                done
+                [[ "$installed" == 1 ]]
+                bash /src/packaging/smoke-test.sh "$EXPECTED_VERSION"
+              '
+            echo "::endgroup::"
+          done
