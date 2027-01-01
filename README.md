@@ -166,9 +166,14 @@ SHEGMA targets Python 3.10+ and has a deliberately small runtime dependency set
 
 ### APT on Debian and Ubuntu
 
-Debian packaging and signed APT publishing automation are included. The public
-alpha channel becomes available when its first signed release is published.
-Configure that repository once:
+Install with one command. It adds SHEGMA's signed APT repository and installs
+the package:
+
+```bash
+curl -fsSL https://shaghaf-404.github.io/SHEGMA/install.sh | sudo bash
+```
+
+To configure the repository by hand instead:
 
 ```bash
 sudo apt update

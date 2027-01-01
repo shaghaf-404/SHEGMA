@@ -11,7 +11,7 @@ can be driven programmatically as well as from the command line.
 
 from __future__ import annotations
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 from shegma.engine.detector import Detector, Runner, RunResult
 from shegma.engine.executor import HttpExecutor

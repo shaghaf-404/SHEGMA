@@ -11,7 +11,13 @@ signature verification.
 
 ## User installation
 
-After the first signed release is published, configure the alpha channel:
+One command configures the alpha channel and installs the package:
+
+```bash
+curl -fsSL https://shaghaf-404.github.io/SHEGMA/install.sh | sudo bash
+```
+
+To configure the channel by hand instead:
 
 ```bash
 sudo apt update
@@ -67,8 +73,8 @@ Install and smoke-test the local package:
 
 ```bash
 sudo apt update
-sudo apt install "./dist/shegma_0.2.0_all.deb"
-bash packaging/smoke-test.sh 0.2.0
+sudo apt install "./dist/shegma_0.2.1_all.deb"
+bash packaging/smoke-test.sh 0.2.1
 ```
 
 The smoke test performs no live target requests. CI additionally performs clean
@@ -120,8 +126,8 @@ The tag must match both `pyproject.toml` and `src/shegma/__init__.py`:
 ```bash
 git checkout main
 git pull origin main
-git tag -a v0.2.0 -m "SHEGMA 0.2.0"
-git push origin v0.2.0
+git tag -a v0.2.1 -m "SHEGMA 0.2.1"
+git push origin v0.2.1
 ```
 
 The workflow then:
