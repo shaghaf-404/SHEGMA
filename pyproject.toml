@@ -34,6 +34,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+lab = [
+    "flask>=2.0",
+]
 dev = [
     "pytest>=7.4",
     "flask>=3.0",
