@@ -14,8 +14,10 @@ EXPECTED_FINDINGS = {"ownership-enforced", "privilege-boundary"}
 
 
 def _assert_server_stopped(target: str) -> None:
-    with pytest.raises(requests.RequestException):
-        requests.get(target, timeout=0.2)
+    with requests.Session() as session:
+        session.trust_env = False
+        with pytest.raises(requests.RequestException):
+            session.get(target, timeout=0.2)
 
 
 def test_lab_specification_is_valid_and_versioned() -> None:
@@ -53,6 +55,18 @@ def test_run_lab_detects_both_flaws_and_stops_server() -> None:
     assert {finding.invariant for finding in result.findings} >= EXPECTED_FINDINGS
     assert result.scenarios_run >= 2
     assert result.requests_sent <= 100
+    _assert_server_stopped(target)
+
+
+def test_lab_ignores_ambient_proxy_configuration(monkeypatch) -> None:
+    for name in ("http_proxy", "HTTP_PROXY", "all_proxy", "ALL_PROXY"):
+        monkeypatch.setenv(name, "http://127.0.0.1:9")
+    for name in ("no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+
+    result, target = run_lab()
+
+    assert {finding.invariant for finding in result.findings} >= EXPECTED_FINDINGS
     _assert_server_stopped(target)
 
 
