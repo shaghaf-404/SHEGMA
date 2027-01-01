@@ -229,7 +229,7 @@ def _print_plan(plan: ExecutionPlan) -> None:
     print("SHEGMA execution plan")
     print(f"  Plan ID:          {plan.plan_id}")
     print(f"  Spec version:     {plan.spec_version}")
-    print(f"  Target:           {plan.target}")
+    print(f"  Target:           {plan.display_target}")
     print(f"  Identities:       {', '.join(plan.identities) or 'anonymous only'}")
     print(
         f"  Scenarios:        {plan.scenario_count} "
