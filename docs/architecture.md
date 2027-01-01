@@ -94,7 +94,9 @@ The lab owns a deliberately vulnerable Flask application and its complete
 lifecycle. It binds only `127.0.0.1`, uses an ephemeral port by default, performs
 a readiness probe against that temporary target, and sends the same version-1
 specification through the normal planner, executor, runner, detector, and
-reporter path. Variant and request budgets are fixed at 25 and 100 respectively.
+reporter path. Readiness and assessment sessions disable environment-proxy
+inheritance so configured proxies cannot redirect this traffic. Variant and
+request budgets are fixed at 25 and 100 respectively.
 
 `run_lab()` shuts down and closes the server in a `finally` block before returning
 results. The CLI also requires both intentional invariant findings, making the
