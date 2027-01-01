@@ -85,11 +85,29 @@ A standard-library `argparse` interface. Bare invocation prints branded help;
 `plan` performs offline planning; and `run` is gated behind an explicit
 `--yes-i-have-authorization` flag. Stable exit codes keep SHEGMA composable with
 CI. Banner colour follows `NO_COLOR` in automatic mode, with explicit ASCII and
-colour controls available.
+colour controls available. The `lab` subcommand imports its optional Flask
+dependency lazily, so minimal core installations retain all other commands.
+
+### Guided lab (`shegma.lab`)
+
+The lab owns a deliberately vulnerable Flask application and its complete
+lifecycle. It binds only `127.0.0.1`, uses an ephemeral port by default, performs
+a readiness probe against that temporary target, and sends the same version-1
+specification through the normal planner, executor, runner, detector, and
+reporter path. Variant and request budgets are fixed at 25 and 100 respectively.
+
+`run_lab()` shuts down and closes the server in a `finally` block before returning
+results. The CLI also requires both intentional invariant findings, making the
+demo an end-to-end regression check. No authorization attestation is required
+because callers cannot supply an external target or bind host; this exception
+never applies to `shegma run`. Application factories isolate token state between
+instances, and the example module remains a compatibility entry point.
 
 ## Key design decisions
 
-1. **One I/O boundary** keeps everything downstream deterministic.
+1. **One assessment I/O boundary** keeps everything downstream deterministic.
+   The guided lab lifecycle performs only a loopback readiness probe; assessment
+   traffic still passes through the executor.
 2. **Credential redaction at the source** means saved runs and reports are safe
    to share.
 3. **Deterministic, bounded exploration** avoids combinatorial blow-up and keeps
