@@ -197,21 +197,23 @@ class _QuietRequestHandler(WSGIRequestHandler):
 
 def _wait_until_ready(target: str, thread: threading.Thread, timeout: float) -> None:
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if not thread.is_alive():
-            raise LabError("The lab server stopped during startup.")
-        try:
-            response = requests.post(
-                f"{target}/api/login",
-                json={},
-                timeout=min(0.2, max(0.01, deadline - time.monotonic())),
-            )
-            response.close()
-            return
-        except requests.RequestException:
-            time.sleep(0.02)
+    with requests.Session() as session:
+        # A configured proxy must never receive this loopback-only traffic.
+        session.trust_env = False
+        while time.monotonic() < deadline:
+            if not thread.is_alive():
+                raise LabError("The lab server stopped during startup.")
+            try:
+                response = session.post(
+                    f"{target}/api/login",
+                    json={},
+                    timeout=min(0.2, max(0.01, deadline - time.monotonic())),
+                )
+                response.close()
+                return
+            except requests.RequestException:
+                time.sleep(0.02)
     raise LabError(f"The lab server was not ready within {timeout:g} seconds.")
-
 
 def run_lab(port: int = 0, timeout: float = 5.0) -> tuple[RunResult, str]:
     """Run the bounded demonstration and stop its loopback server before returning.
@@ -253,7 +255,9 @@ def run_lab(port: int = 0, timeout: float = 5.0) -> tuple[RunResult, str]:
             max_requests=LAB_MAX_REQUESTS,
         )
         detector = Detector(spec.invariants)
-        with HttpExecutor(spec.target, timeout=timeout) as executor:
+        with HttpExecutor(
+            spec.target, timeout=timeout, trust_env=False
+        ) as executor:
             runner = Runner(
                 executor,
                 spec.operations,
