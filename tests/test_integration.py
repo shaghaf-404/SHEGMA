@@ -64,6 +64,7 @@ def live_target():
 
 def _spec_for(base: str) -> dict:
     return {
+        "spec_version": 1,
         "target": base,
         "identities": {
             "alice": {"role": "user", "auth": {"token_var": "alice_token"}},
