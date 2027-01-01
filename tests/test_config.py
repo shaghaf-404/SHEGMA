@@ -31,6 +31,7 @@ def _minimal() -> dict:
 def test_parse_minimal_spec() -> None:
     spec = parse_spec(_minimal())
     assert spec.target.endswith(":5000")
+    assert spec.spec_version == 1
     assert set(spec.operations) == {"login", "read"}
     assert len(spec.scenarios) == 1
     assert spec.invariants[0].name == "protected-requires-auth"
@@ -78,3 +79,23 @@ def test_invariant_with_params() -> None:
     ]
     spec = parse_spec(data)
     assert spec.invariants[0].name == "privilege-boundary"
+
+
+def test_explicit_spec_version_is_accepted() -> None:
+    data = _minimal()
+    data["spec_version"] = 1
+    assert parse_spec(data).spec_version == 1
+
+
+def test_unsupported_spec_version_is_rejected() -> None:
+    data = _minimal()
+    data["spec_version"] = 2
+    with pytest.raises(SpecError, match="Unsupported spec_version"):
+        parse_spec(data)
+
+
+def test_non_integer_spec_version_is_rejected() -> None:
+    data = _minimal()
+    data["spec_version"] = "1"
+    with pytest.raises(SpecError, match="must be an integer"):
+        parse_spec(data)
