@@ -12,6 +12,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from shegma.config import Specification
 from shegma.engine.sequence import SequenceExplorer
@@ -56,13 +57,18 @@ class ExecutionPlan:
         """Return the total number of scenarios in the plan."""
         return len(self.scenarios)
 
+    @property
+    def display_target(self) -> str:
+        """Return the target with URL userinfo removed for safe display."""
+        return redact_url_userinfo(self.target)
+
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-safe summary without request or credential material."""
         return {
             "plan_version": PLAN_VERSION,
             "plan_id": self.plan_id,
             "spec_version": self.spec_version,
-            "target": self.target,
+            "target": self.display_target,
             "identities": list(self.identities),
             "explore": self.explore,
             "scenario_count": self.scenario_count,
@@ -181,6 +187,78 @@ def _mutation_for(scenario: Scenario) -> str | None:
     return "unknown"
 
 
+_SENSITIVE_KEYS = frozenset(
+    {
+        "api_key",
+        "apikey",
+        "auth",
+        "authorization",
+        "cookie",
+        "credential",
+        "credentials",
+        "passwd",
+        "password",
+        "private_key",
+        "secret",
+        "session",
+        "token",
+    }
+)
+
+
+def redact_url_userinfo(url: str) -> str:
+    """Remove URL username/password material from a display string."""
+    try:
+        parts = urlsplit(url)
+        if parts.username is None and parts.password is None:
+            return url
+        hostname = parts.hostname or ""
+        if ":" in hostname:
+            hostname = f"[{hostname}]"
+        port = f":{parts.port}" if parts.port is not None else ""
+        netloc = f"<redacted>@{hostname}{port}"
+        return urlunsplit(
+            (parts.scheme, netloc, parts.path, parts.query, parts.fragment)
+        )
+    except ValueError:
+        return "<redacted-target>"
+
+
+def _is_sensitive_key(key: str) -> bool:
+    normalized = key.lower().replace("-", "_")
+    return normalized in _SENSITIVE_KEYS or normalized.endswith(
+        ("_password", "_secret", "_token", "_api_key")
+    )
+
+
+def _safe_for_hash(value: Any) -> Any:
+    """Return deterministic content with likely secret values replaced."""
+    if isinstance(value, dict):
+        return {
+            str(key): (
+                "<redacted>"
+                if _is_sensitive_key(str(key))
+                else _safe_for_hash(item)
+            )
+            for key, item in sorted(value.items(), key=lambda pair: str(pair[0]))
+        }
+    if isinstance(value, (list, tuple)):
+        return [_safe_for_hash(item) for item in value]
+    return value
+
+
+def _auth_shape(auth: dict[str, Any]) -> dict[str, Any]:
+    """Describe authentication configuration without hashing literal secrets."""
+    return {
+        str(key): (
+            "<redacted>"
+            if str(key).lower() in {"value", "password", "secret", "token"}
+            else _safe_for_hash(item)
+        )
+        for key, item in sorted(auth.items(), key=lambda pair: str(pair[0]))
+    }
+
+
 def _plan_id(
     spec: Specification,
     *,
@@ -193,8 +271,43 @@ def _plan_id(
     payload = {
         "plan_version": PLAN_VERSION,
         "spec_version": spec.spec_version,
-        "target": spec.target,
+        "target": redact_url_userinfo(spec.target),
         "identities": identities,
+        "identity_definitions": [
+            {
+                "name": identity.name,
+                "role": identity.role,
+                "auth": _auth_shape(identity.auth),
+            }
+            for identity in sorted(
+                spec.identities.values(), key=lambda identity: identity.name
+            )
+        ],
+        "operations": [
+            {
+                "name": operation.name,
+                "method": operation.method,
+                "path": operation.path,
+                "summary": operation.summary,
+                "requires_identity": operation.requires_identity,
+                "query": _safe_for_hash(operation.query),
+                "headers": _safe_for_hash(operation.headers),
+                "json_body": _safe_for_hash(operation.json_body),
+                "captures": [
+                    {
+                        "name": capture.name,
+                        "source": capture.source,
+                        "expression": capture.expression,
+                    }
+                    for capture in operation.captures
+                ],
+                "expected_status": operation.expected_status,
+                "tags": operation.tags,
+            }
+            for operation in sorted(
+                spec.operations.values(), key=lambda operation: operation.name
+            )
+        ],
         "explore": explore,
         "max_variants": max_variants,
         "max_requests": max_requests,
@@ -207,7 +320,7 @@ def _plan_id(
                     {
                         "operation": step.operation,
                         "identity": step.identity,
-                        "overrides": step.overrides,
+                        "overrides": _safe_for_hash(step.overrides),
                         "label": step.label,
                     }
                     for step in scenario.steps
