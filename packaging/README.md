@@ -14,6 +14,10 @@ signature verification.
 After the first signed release is published, configure the alpha channel:
 
 ```bash
+sudo apt update
+sudo apt install -y --no-install-recommends ca-certificates curl gnupg
+sudo install -d -m 0755 /usr/share/keyrings
+
 curl -fsSL https://shaghaf-404.github.io/SHEGMA/apt/key.asc \
   | sudo gpg --dearmor --yes \
       -o /usr/share/keyrings/shegma-archive-keyring.gpg
