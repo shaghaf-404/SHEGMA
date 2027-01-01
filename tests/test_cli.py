@@ -6,17 +6,18 @@ import io
 import json
 from pathlib import Path
 
-import pytest
 import yaml
 
 import shegma.cli as cli
 from shegma.engine.detector import RunResult
 
 
-def _write_spec(tmp_path: Path) -> Path:
+def _write_spec(
+    tmp_path: Path, target: str = "http://127.0.0.1:5000"
+) -> Path:
     data = {
         "spec_version": 1,
-        "target": "http://127.0.0.1:5000",
+        "target": target,
         "identities": {
             "alice": {"role": "user"},
             "bob": {"role": "user"},
@@ -183,3 +184,13 @@ def test_run_executes_exact_computed_plan(tmp_path: Path, capsys, monkeypatch) -
     assert len(observed["names"]) == 6
     assert len(set(observed["names"])) == 6
     json.loads(capsys.readouterr().out)
+
+
+def test_plan_text_redacts_url_userinfo(tmp_path: Path, capsys) -> None:
+    spec = _write_spec(tmp_path, "https://alice:topsecret@example.test/api")
+
+    assert cli.main(["plan", str(spec)]) == cli.EXIT_OK
+    captured = capsys.readouterr()
+
+    assert "https://<redacted>@example.test/api" in captured.out
+    assert "topsecret" not in captured.out
