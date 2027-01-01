@@ -17,7 +17,7 @@ from flask import Flask, jsonify, request
 from werkzeug.serving import WSGIRequestHandler, make_server
 
 from shegma.config import Specification, parse_spec
-from shegma.engine.detector import Detector, RunResult, Runner
+from shegma.engine.detector import Detector, Runner, RunResult
 from shegma.engine.executor import HttpExecutor
 from shegma.engine.planner import build_plan
 
