@@ -63,8 +63,8 @@ Install and smoke-test the local package:
 
 ```bash
 sudo apt update
-sudo apt install "./dist/shegma_0.1.0_all.deb"
-bash packaging/smoke-test.sh 0.1.0
+sudo apt install "./dist/shegma_0.2.0_all.deb"
+bash packaging/smoke-test.sh 0.2.0
 ```
 
 The smoke test performs no live target requests. CI additionally performs clean
@@ -116,8 +116,8 @@ The tag must match both `pyproject.toml` and `src/shegma/__init__.py`:
 ```bash
 git checkout main
 git pull origin main
-git tag -a v0.1.0 -m "SHEGMA 0.1.0"
-git push origin v0.1.0
+git tag -a v0.2.0 -m "SHEGMA 0.2.0"
+git push origin v0.2.0
 ```
 
 The workflow then:
