@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -10,11 +11,11 @@ from shegma.config import parse_spec
 from shegma.engine.planner import PlanError, build_plan
 
 
-def _spec():
+def _spec(target: str = "http://127.0.0.1:5000"):
     return parse_spec(
         {
             "spec_version": 1,
-            "target": "http://127.0.0.1:5000",
+            "target": target,
             "identities": {
                 "alice": {"role": "user"},
                 "bob": {"role": "user"},
@@ -101,3 +102,24 @@ def test_json_summary_omits_request_and_credential_material() -> None:
     assert "request_headers" not in rendered
     assert "steps" not in payload["scenarios"][0]
     assert payload["scenarios"][0]["requests"] == 2
+
+
+def test_plan_id_covers_operation_definitions() -> None:
+    original = build_plan(_spec()).plan_id
+    changed = _spec()
+    changed.operations["read"] = replace(
+        changed.operations["read"], path="/notes/2"
+    )
+
+    assert build_plan(changed).plan_id != original
+
+
+def test_url_userinfo_is_redacted_from_output_and_fingerprint() -> None:
+    first = build_plan(_spec("https://alice:topsecret1@example.test/api"))
+    second = build_plan(_spec("https://alice:topsecret2@example.test/api"))
+
+    assert first.plan_id == second.plan_id
+    assert first.display_target == "https://<redacted>@example.test/api"
+    rendered = json.dumps(first.to_dict())
+    assert "topsecret1" not in rendered
+    assert "topsecret2" not in rendered
